@@ -24,8 +24,10 @@ async function loadData() {
 }
 
 // 一般瀏覽模式（含右上角鉛筆按鈕）
+// 一般瀏覽模式（含預覽截斷 + 點擊跳出 Modal + 右上角鉛筆按鈕）
 function renderCardView(card, item) {
   card.innerHTML = '';
+  card.classList.add('clickable');
 
   const header = document.createElement('div');
   header.className = 'card-header';
@@ -39,7 +41,12 @@ function renderCardView(card, item) {
   editBtn.className = 'icon-btn';
   editBtn.title = '編輯紀錄';
   editBtn.textContent = '✏️';
-  editBtn.addEventListener('click', () => renderCardEdit(card, item));
+  editBtn.addEventListener('click', (e) => {
+    e.stopPropagation(); // 阻止冒泡，避免點鉛筆時同時打開 Modal
+    card.classList.remove('clickable');
+    card.onclick = null;
+    renderCardEdit(card, item);
+  });
 
   header.appendChild(title);
   header.appendChild(editBtn);
@@ -49,12 +56,19 @@ function renderCardView(card, item) {
   time.textContent = item.timestamp;
 
   const content = document.createElement('div');
-  content.className = 'card-content';
+  content.className = 'card-content clamped';
   content.textContent = item.content;
+
+  const hint = document.createElement('div');
+  hint.className = 'card-toggle-hint';
+  hint.textContent = '點擊閱讀全文 →';
+
+  card.onclick = () => openModal(item);
 
   card.appendChild(header);
   card.appendChild(time);
   card.appendChild(content);
+  card.appendChild(hint);
 }
 
 // 編輯模式（點擊鉛筆後切換）
@@ -153,6 +167,65 @@ function renderCardEdit(card, item) {
   });
 
   card.appendChild(form);
+}
+
+// 開啟置中毛玻璃閱讀視窗（Modal）
+function openModal(item) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+
+  const dialog = document.createElement('div');
+  dialog.className = 'modal-dialog';
+
+  const header = document.createElement('div');
+  header.className = 'modal-header';
+
+  const title = document.createElement('h2');
+  title.className = 'modal-title';
+  title.textContent = item.title || '（無標題）';
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'modal-close-btn';
+  closeBtn.title = '關閉';
+  closeBtn.textContent = '×';
+
+  header.appendChild(title);
+  header.appendChild(closeBtn);
+
+  const time = document.createElement('div');
+  time.className = 'modal-time';
+  time.textContent = item.timestamp;
+
+  const body = document.createElement('div');
+  body.className = 'modal-body';
+  body.textContent = item.content;
+
+  dialog.appendChild(header);
+  dialog.appendChild(time);
+  dialog.appendChild(body);
+  overlay.appendChild(dialog);
+  document.body.appendChild(overlay);
+
+  // 鎖住背景捲動
+  document.body.style.overflow = 'hidden';
+
+  function closeModal() {
+    overlay.remove();
+    document.body.style.overflow = '';
+    document.removeEventListener('keydown', onKeyDown);
+  }
+
+  function onKeyDown(e) {
+    if (e.key === 'Escape') closeModal();
+  }
+
+  closeBtn.addEventListener('click', closeModal);
+  overlay.addEventListener('click', (e) => {
+    // 點擊視窗外的毛玻璃背景才會關閉
+    if (e.target === overlay) closeModal();
+  });
+  document.addEventListener('keydown', onKeyDown);
 }
 
 loadData();
